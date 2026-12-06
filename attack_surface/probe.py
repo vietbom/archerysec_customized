@@ -107,6 +107,8 @@ def collect(scope, check_enabled=None):
     if check_enabled:
         check_enabled()
     addresses = resolve_targets(scope)
+    if check_enabled:
+        check_enabled()  # The scope may have been deleted while DNS was resolving.
     http = set(ports(scope.http_ports)) if scope.http_ports else set()
     https = set(ports(scope.https_ports)) if scope.https_ports else set()
     try:

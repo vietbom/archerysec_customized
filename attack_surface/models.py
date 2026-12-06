@@ -17,7 +17,9 @@ CHANGES = [("asset_discovered", "Asset discovered"), ("service_opened", "New ser
 
 class Scope(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    project = models.ForeignKey("projects.ProjectDb", on_delete=models.CASCADE, related_name="asset_scopes")
+    organization = models.ForeignKey("user_management.Organization", on_delete=models.CASCADE, related_name="asset_scopes")
+    project = models.ForeignKey("projects.ProjectDb", on_delete=models.SET_NULL, null=True, blank=True, related_name="asset_scopes")
+    group_name = models.CharField(max_length=150, blank=True, help_text="Optional system or team grouping, e.g. Shared infrastructure. No scanner project is created.")
     name = models.CharField(max_length=120)
     environment = models.CharField(max_length=12, choices=[("DEV", "DEV"), ("UAT", "UAT"), ("OTHER", "Other")])
     target = models.CharField(max_length=253, help_text="One VM IP, hostname or CIDR. Nmap: up to 16 addresses; selected-port mode: up to 256.")
@@ -48,19 +50,38 @@ class Scope(models.Model):
         return "%s / %s" % (self.environment, self.name)
 
     @property
+    def association_label(self):
+        return self.project.project_name if self.project_id else (self.group_name or "Standalone monitoring")
+
+    def _inherit_organization(self):
+        # Preserve compatibility with callers that create a scope from a project.
+        if not self.organization_id and self.project_id:
+            self.organization_id = self.project.organization_id
+
+    def full_clean(self, *args, **kwargs):
+        self._inherit_organization()
+        return super().full_clean(*args, **kwargs)
+
+    def save(self, *args, **kwargs):
+        self._inherit_organization()
+        return super().save(*args, **kwargs)
+
+    @property
     def scheduled_local(self):
         from .timing import to_local
         return to_local(self.scheduled_for, self.schedule_timezone)
 
     def clean(self):
         super().clean()
+        if self.project_id and self.organization_id != self.project.organization_id:
+            raise ValidationError({"project": "Project must belong to the scope's organization."})
         validate_config(self)
         if self.enabled and self.schedule_kind == "once" and not self.scheduled_for:
             raise ValidationError({"enabled": "Select a date/time for the one-off schedule."})
         # A changed coverage boundary must have its own history/baseline.
         old = type(self).objects.filter(pk=self.pk).first() if self.pk else None
         if old and old.runs.exists():
-            frozen = ("project_id", "environment", "target", "allowed_networks", "ports", "http_ports", "https_ports", "discovery_mode", "discovery_ports")
+            frozen = ("organization_id", "project_id", "environment", "target", "allowed_networks", "ports", "http_ports", "https_ports", "discovery_mode", "discovery_ports")
             if any(getattr(old, field) != getattr(self, field) for field in frozen):
                 raise ValidationError("This scope has scan history. Create a new scope to change project, environment, target or ports.")
 

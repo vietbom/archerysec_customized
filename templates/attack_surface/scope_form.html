@@ -1,8 +1,55 @@
 {% extends 'attack_surface/base.html' %}
 {% block heading %}{% if scope.created_at %}Edit monitoring scope{% else %}Add a monitoring scope{% endif %}{% endblock %}
-{% block content %}<div class="asm-card asm-form">
-<p class="asm-notice">Enter the VM address reachable from the worker. Automatic discovery uses Nmap to scan TCP 1–65535 by default on every run, including services that appear later. You do not need to list every service port. A hostname also needs an allowed IP/CIDR list.</p>
-<form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary" type="submit">Save scope</button> <a class="btn btn-light" href="{% url 'attack_surface:index' %}">Cancel</a></form>
-<p class="asm-muted mt-3">Save first, then use Test connections or Discover now on the scope page. New scopes start with network checks disabled: enable the master switch explicitly before any test or discovery. Automatic scheduling is separate: repeat every 5–10080 minutes or run once at the chosen date/time. Manual discovery is available whenever the master switch is on.</p>
-<p class="asm-muted mt-3">HTTP/HTTPS observation ports are optional enrichment settings; other discovered ports still appear as TCP services. Automatic discovery supports up to 16 addresses per scope. Once a run exists, target, discovery method/range, ports, project and environment are locked. Create a new scope for a different monitoring boundary.</p>
-</div>{% endblock %}
+{% block content %}
+<p class="asm-notice">Monitor a VM independently, or associate it with an existing scanner project. Enter an address reachable from the worker. Nmap discovers TCP ports in the configured range on every run, including services that appear later.</p>
+<form method="post" class="asm-scope-editor">{% csrf_token %}
+{{ form.non_field_errors }}
+<div class="asm-editor-grid">
+<section class="asm-card asm-form" aria-labelledby="scope-management-heading">
+<h2 id="scope-management-heading">Scope and responsibility</h2>
+<p class="asm-muted">Give this scope a name and choose how to organize it. A scanner project is optional.</p>
+{% include 'attack_surface/form_field.html' with field=form.name %}
+{% include 'attack_surface/form_field.html' with field=form.project %}
+{% include 'attack_surface/form_field.html' with field=form.group_name %}
+{% include 'attack_surface/form_field.html' with field=form.environment %}
+{% include 'attack_surface/form_field.html' with field=form.owner %}
+{% include 'attack_surface/form_field.html' with field=form.criticality %}
+{% include 'attack_surface/form_field.html' with field=form.exposure %}
+</section>
+<section class="asm-card asm-form" aria-labelledby="scope-discovery-heading">
+<h2 id="scope-discovery-heading">Target and discovery</h2>
+<p class="asm-muted">Nmap defaults to TCP 1–65535. You do not need to list every service. Hostnames require an allowed IP/CIDR list.</p>
+{% include 'attack_surface/form_field.html' with field=form.target %}
+{% include 'attack_surface/form_field.html' with field=form.allowed_networks %}
+{% include 'attack_surface/form_field.html' with field=form.discovery_mode %}
+{% include 'attack_surface/form_field.html' with field=form.discovery_ports %}
+{% include 'attack_surface/form_field.html' with field=form.ports %}
+{% include 'attack_surface/form_field.html' with field=form.http_ports %}
+{% include 'attack_surface/form_field.html' with field=form.https_ports %}
+<p class="asm-muted">HTTP/HTTPS ports add protocol observations; other discovered ports still appear as TCP services. Nmap supports up to 16 addresses per scope.</p>
+</section>
+</div>
+<section class="asm-card asm-form asm-editor-wide" aria-labelledby="scope-schedule-heading">
+<h2 id="scope-schedule-heading">Network checks and schedule</h2>
+<p class="asm-muted">New scopes start with network checks disabled. Enable the master switch before testing or discovery. Scheduling is configured separately.</p>
+<div class="asm-editor-grid asm-editor-controls">
+<div>
+{% include 'attack_surface/form_field.html' with field=form.monitoring_enabled %}
+{% include 'attack_surface/form_field.html' with field=form.enabled %}
+{% include 'attack_surface/form_field.html' with field=form.schedule_kind %}
+{% include 'attack_surface/form_field.html' with field=form.interval_minutes %}
+</div>
+<div>
+{% include 'attack_surface/form_field.html' with field=form.scheduled_local %}
+{% include 'attack_surface/form_field.html' with field=form.schedule_timezone %}
+<p class="asm-notice">Save first, then use Test connections or Discover now on the scope page. If you enable scheduling now, the worker may process a due schedule as soon as the scope is saved.</p>
+</div>
+</div>
+</section>
+<div class="asm-card asm-form asm-editor-wide">
+{% include 'attack_surface/form_field.html' with field=form.authorized %}
+<div class="asm-editor-buttons"><button class="btn btn-primary" type="submit">Save scope</button><a class="btn btn-light" href="{% url 'attack_surface:index' %}">Cancel</a></div>
+<p class="asm-muted mt-3">Once a run exists, target, discovery method/range, ports, project and environment are locked. Create a new scope for a different monitoring boundary. Deleting a scope removes its monitoring data and keeps scanner projects, reports and findings.</p>
+</div>
+</form>
+{% endblock %}

@@ -9,19 +9,19 @@ from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_POST, require_http_methods
 
 from staticscanners.models import StaticScanResultsDb
 from webscanners.models import WebScanResultsDb
 
-from .forms import ConnectionForm, LinkForm, OwnerForm, ScopeForm
+from .forms import ConnectionForm, DeleteScopeForm, LinkForm, OwnerForm, ScopeForm
 from .models import Asset, Change, DiscoveryRun, FindingLink, Scope, Service
 from .services import cancel_scope_runs, context_priority, enqueue
 from .validation import discovery_ports, ports
 
 
 def can_manage(user):
-    return user.is_active and (user.is_superuser or str(user.role) in ("Admin", "Analyst"))
+    return user.is_active and user.organization_id is not None and (user.is_superuser or str(user.role) in ("Admin", "Analyst"))
 
 
 def check_write(request):
@@ -30,7 +30,7 @@ def check_write(request):
 
 
 def scoped(request):
-    return Scope.objects.filter(project__organization=request.user.organization)
+    return Scope.objects.filter(organization=request.user.organization)
 
 
 @login_required
@@ -56,7 +56,7 @@ def index(request):
 def scope_form(request, scope_id=None):
     check_write(request)
     query = scoped(request).select_for_update() if request.method == "POST" else scoped(request)
-    scope = get_object_or_404(query, pk=scope_id) if scope_id else Scope(created_by=request.user)
+    scope = get_object_or_404(query, pk=scope_id) if scope_id else Scope(created_by=request.user, organization=request.user.organization)
     old_schedule = (scope.enabled, scope.schedule_kind, scope.interval_minutes, scope.monitoring_enabled)
     form = ScopeForm(request.POST or None, instance=scope, organization=request.user.organization)
     if request.method == "POST" and form.is_valid():
@@ -133,6 +133,33 @@ def toggle(request, scope_id):
 
 
 @login_required
+@require_http_methods(["GET", "POST"])
+@transaction.atomic
+def delete_scope(request, scope_id):
+    check_write(request)
+    query = scoped(request).select_for_update() if request.method == "POST" else scoped(request)
+    scope = get_object_or_404(query, pk=scope_id)
+    form = DeleteScopeForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        name = scope.name
+        # Serialize with enqueue/save_observations. Missing run rows also cause
+        # a running worker's cancellation callback to stop network collection.
+        scope.monitoring_enabled = scope.enabled = False
+        scope.save(update_fields=["monitoring_enabled", "enabled"])
+        cancel_scope_runs(scope)
+        scope.delete()
+        messages.success(request, "Scope '%s' and its monitoring data were deleted. Projects, scanner reports and original findings were preserved." % name)
+        return redirect("attack_surface:index")
+    return render(request, "attack_surface/scope_delete.html", {
+        "scope": scope, "form": form,
+        "counts": {"assets": scope.assets.count(), "services": Service.objects.filter(asset__scope=scope).count(),
+                   "runs": scope.runs.count(), "changes": Change.objects.filter(run__scope=scope).count(),
+                   "links": FindingLink.objects.filter(asset__scope=scope).count()},
+        "active_runs": scope.runs.filter(status__in=("pending", "running")).count(),
+    })
+
+
+@login_required
 def run_detail(request, run_id):
     run = get_object_or_404(DiscoveryRun.objects.select_related("scope__project").filter(scope__in=scoped(request)), pk=run_id)
     state = request.GET.get("state", "")
@@ -153,6 +180,8 @@ def asset_detail(request, asset_id):
                 owner_form.save()
                 return redirect("attack_surface:asset", asset_id=asset.pk)
         elif request.POST.get("action") == "link":
+            if not asset.scope.project_id:
+                raise PermissionDenied("Standalone monitoring has no scanner project to link findings from.")
             link_form = LinkForm(request.POST)
             if link_form.is_valid():
                 kind = link_form.cleaned_data["kind"]

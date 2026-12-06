@@ -36,7 +36,7 @@ class Command(BaseCommand):
                 ids = list(DiscoveryRun.objects.filter(status="pending").order_by("created_at").values_list("pk", flat=True)[:options["limit"]])
                 for run_id in ids:
                     if execute(run_id):
-                        status = DiscoveryRun.objects.get(pk=run_id).status
+                        status = DiscoveryRun.objects.filter(pk=run_id).values_list("status", flat=True).first() or "deleted"
                         self.stdout.write("%s: %s" % (run_id, status))
                 if not options["loop"]:
                     break

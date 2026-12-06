@@ -75,19 +75,26 @@ def schedule_due():
 def send_change_notification(run_id):
     # Notification failure must not roll back verified observations or stop the worker.
     try:
-        run = DiscoveryRun.objects.select_related("scope__project").get(pk=run_id)
+        run = DiscoveryRun.objects.select_related("scope__project").filter(pk=run_id).first()
+        if run is None:
+            return
         count = run.changes.count()
         if not count:
             return
         recipients = get_user_model().objects.filter(
-            organization_id=run.scope.project.organization_id, is_active=True
+            organization_id=run.scope.organization_id, is_active=True
         ).filter(Q(role__role__in=("Admin", "Analyst")) | Q(is_superuser=True))
+        metadata = {"url": "/attack-surface/scopes/%s/" % run.scope_id, "run_id": str(run.pk)}
         for recipient in recipients:
-            notify.send(run.scope.project, recipient=recipient,
-                        verb="Attack surface: %s (%s), %s observed changes" % (
-                            run.scope.name, run.scope.environment, count),
-                        data={"url": "/attack-surface/scopes/%s/" % run.scope_id,
-                              "run_id": str(run.pk)})
+            responses = notify.send(run.scope.project if run.scope.project_id else run.scope, recipient=recipient,
+                                    verb="Attack surface: %s (%s), %s observed changes" % (
+                                        run.scope.name, run.scope.environment, count))
+            # Keep module metadata even when global notification extra data is
+            # disabled; do not change settings for the other notification flows.
+            for _, notices in responses:
+                for notice in notices or []:
+                    notice.data = metadata
+                    notice.save(update_fields=["data"])
     except Exception:
         logger.exception("Asset change notification could not be delivered for run %s", run_id)
 
@@ -261,6 +268,10 @@ def execute(run_id):
         else:
             addresses, observations = collect(run.scope, check_enabled=check_enabled)
             save_observations(run.pk, addresses, observations)
+    except (Scope.DoesNotExist, DiscoveryRun.DoesNotExist):
+        # An authorized scope deletion may race with a claimed job or final save.
+        # Do not recreate its rows or stop the worker's queue processing.
+        pass
     except DiscoveryCancelled as exc:
         DiscoveryRun.objects.filter(pk=run_id, status="running").update(
             status="cancelled", finished_at=timezone.now(), error=str(exc)[:2000])

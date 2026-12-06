@@ -2,6 +2,8 @@
 
 Đây là module mới `attack_surface`, tách khỏi luồng nhận báo cáo và quản lý finding của Gitleaks, Semgrep, Trivy, OWASP ZAP. Không cần thay đổi file CI hiện có để tiếp tục upload báo cáo.
 
+Hướng dẫn từng tùy chọn trên UI, ví dụ DEV/UAT và cách đọc kết quả: [HUONG_DAN_GIAM_SAT_TAI_SAN.md](HUONG_DAN_GIAM_SAT_TAI_SAN.md).
+
 ## Chức năng đã bổ sung
 
 - Menu **Attack Surface**, trang danh sách phạm vi giám sát, tài sản, dịch vụ, lịch sử chạy và thay đổi.
@@ -213,6 +215,28 @@ docker compose -f docker-compose.vm-sec.yml logs --tail=80 -f archerysec-asset-w
 ```
 
 Nếu đã lưu thành `docker-compose.yml` trên VM thì bỏ `-f docker-compose.vm-sec.yml` khỏi các lệnh. Không đổi file Compose DB local trên máy phát triển chỉ để chạy cấu hình VM. Khi nâng cấp DB, giữ bản sao lưu theo quy trình lab. Chưa thực thi triển khai hoặc quét DEV/UAT bằng file này từ môi trường phát triển.
+
+### Quản lý xóa scope (06/12/2026)
+
+Thêm Delete scope ở danh sách và trang chi tiết, có trang xác nhận kèm số bản ghi liên quan. Admin/Analyst hoặc superuser trong cùng tổ chức được xóa bằng POST có CSRF và xác nhận. Xóa scope trong DB đồng thời xóa inventory, lịch sử và liên kết asset–finding của scope; giữ project, báo cáo scanner và finding gốc. Việc đang chờ bị hủy; worker đang chạy phát hiện scope/run đã xóa và dừng ở điểm kiểm tra hủy tiếp theo, tiếp tục xử lý các scope khác. Xóa không thay đổi dịch vụ thật trên DEV/UAT. Nếu chỉ cần dừng kiểm tra và giữ lịch sử thì dùng công tắc mạng.
+
+Không phát sinh migration mới cho chức năng xóa. So với quyển, cần bổ sung thao tác quản lý vòng đời scope và phạm vi dữ liệu bị xóa ở phần giao diện/vận hành; không đổi chuẩn hóa, định danh hay vòng đời finding của bốn scanner.
+
+### Scope độc lập và form hai cột (06/12/2026)
+
+Scope có thể giám sát VM không có project scanner hoặc báo cáo Gitleaks/Semgrep/Trivy/ZAP. Trường Project có lựa chọn `Standalone monitoring (no scanner project)` và thêm `Monitoring group / system` để nhập nhãn hệ thống/nhóm tùy ý. Không tạo project giả hay đưa dịch vụ TCP vào tổng finding. Scope gắn project vẫn liên kết finding thủ công theo cơ chế hiện có; scope độc lập không có thao tác liên kết finding.
+
+`0004_standalone_scopes` bổ sung tổ chức sở hữu trực tiếp và nhãn nhóm cho scope; Project trở thành khóa ngoại tùy chọn với `SET_NULL`. Migration điền tổ chức từ project của dữ liệu cũ, không đổi UUID, phạm vi, lịch hay bản ghi inventory/run. Quyền đọc/ghi và người nhận thông báo dùng tổ chức của scope kể cả khi không có project. Người dùng không chọn hoặc truyền tổ chức khác qua form. Tên nhóm có thể sửa sau khi có lịch sử; các trường phạm vi và project vẫn bị khóa sau run đầu tiên.
+
+Hai vòng đời được tách: Delete scope xóa dữ liệu giám sát và giữ dữ liệu bảo mật; Delete project vẫn xóa dữ liệu bảo mật theo chức năng project hiện có nhưng giữ scope giám sát, bỏ liên kết project. Xóa finding sẽ xóa các liên kết đến finding đó, không xóa inventory dịch vụ. Việc xóa tổ chức vẫn tuân theo quan hệ sở hữu của ứng dụng.
+
+Form thêm/sửa scope sử dụng hết chiều rộng nội dung: hai cột thông tin quản lý và cấu hình khám phá, phần lịch/công tắc/xác nhận ở dưới; màn hình nhỏ xếp một cột. Các trang danh sách, scope, asset và xác nhận xóa đều hiển thị được tên nhóm của scope độc lập.
+
+**Khác biệt cần cập nhật vào quyển:** phần mô hình dữ liệu/kiến trúc ghi scope thuộc tổ chức và liên kết project là tùy chọn; phần vận hành bổ sung VM không có báo cáo bảo mật, nhãn nhóm, hai loại xóa độc lập và bố cục form mới. Đây là mở rộng module giám sát tài sản; không thay cách parse/chuẩn hóa, fingerprint, FP, đối soát hay tổng báo cáo của bốn scanner. Word chưa được sửa. Xem hướng dẫn cụ thể tại [HUONG_DAN_GIAM_SAT_TAI_SAN.md](HUONG_DAN_GIAM_SAT_TAI_SAN.md).
+
+**Triển khai:** dừng asset worker trước khi nâng cấp, dùng cùng image/schema cho web và worker. Áp dụng `python manage.py migrate --noinput` trước khi chạy worker mới; kiểm tra `showmigrations attack_surface` có `0004_standalone_scopes`. Compose VM có bước migrate lúc web khởi động và worker chờ web healthy. Mã nguồn đã sửa không đồng nghĩa lab đã được cập nhật.
+
+**Kiểm chứng lần bổ sung scope độc lập (06/12/2026):** 175/175 kiểm thử đạt trong lượt chạy chung trên database SQLite tạm, gồm migration/backfill giữ scope và run cũ, tạo scope không cần project, cách ly tổ chức, thông báo, lịch/worker, đóng–mở lại dịch vụ, hai loại xóa và hồi quy bốn scanner/dashboard/References/FP/profile. Chrome headless đã kiểm tra 9 trang desktop và 8 trang mobile 390 px không tràn ngang; kiểm tra form có hai cột trên desktop. Dữ liệu giao diện là dữ liệu minh họa, các phép khám phá trong lượt này được mock; chưa áp dụng migration hay quét VM thật trên lab. Ảnh và kết quả tại `.artifacts/attack-surface-review/`.
 
 ## Kiểm thử
 

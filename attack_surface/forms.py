@@ -15,10 +15,11 @@ class ScopeForm(forms.ModelForm):
 
     class Meta:
         model = Scope
-        fields = ["name", "project", "environment", "target", "allowed_networks", "discovery_mode", "discovery_ports", "ports", "http_ports", "https_ports",
+        fields = ["name", "project", "group_name", "environment", "target", "allowed_networks", "discovery_mode", "discovery_ports", "ports", "http_ports", "https_ports",
                   "owner", "criticality", "exposure", "monitoring_enabled", "enabled", "schedule_kind", "interval_minutes", "scheduled_local", "schedule_timezone"]
         widgets = {"allowed_networks": forms.Textarea(attrs={"rows": 3})}
-        labels = {"ports": "Additional / selected TCP ports", "discovery_ports": "TCP discovery range", "discovery_mode": "Discovery method",
+        labels = {"project": "Scanner project (optional)", "group_name": "Monitoring group / system (optional)",
+                  "ports": "Additional / selected TCP ports", "discovery_ports": "TCP discovery range", "discovery_mode": "Discovery method",
                   "http_ports": "HTTP observation ports", "https_ports": "HTTPS observation ports",
                   "criticality": "Business importance", "exposure": "Declared exposure",
                   "monitoring_enabled": "Allow network checks for this scope (master switch)",
@@ -26,7 +27,11 @@ class ScopeForm(forms.ModelForm):
 
     def __init__(self, *args, organization, **kwargs):
         super().__init__(*args, **kwargs)
+        if self.instance._state.adding:
+            self.instance.organization = organization
         self.fields["project"].queryset = ProjectDb.objects.filter(organization=organization, is_active=True)
+        self.fields["project"].empty_label = "Standalone monitoring (no scanner project)"
+        self.fields["project"].help_text = "Choose a project to link existing security findings, or monitor this VM independently."
         if self.instance._state.adding:
             self.initial["ports"] = ""
             self.initial["monitoring_enabled"] = False
@@ -59,6 +64,10 @@ class ConnectionForm(forms.Form):
         if len(selected) > 5:
             raise forms.ValidationError("Choose at most 5 ports for a connection test.")
         return ",".join(map(str, selected))
+
+
+class DeleteScopeForm(forms.Form):
+    confirm_delete = forms.BooleanField(label="I understand that this scope's inventory and monitoring history will be permanently deleted.")
 
 
 class OwnerForm(forms.ModelForm):

@@ -1,0 +1,20 @@
+{% extends 'attack_surface/base.html' %}
+{% block heading %}Delete monitoring scope{% endblock %}
+{% block content %}
+<div class="asm-card asm-form">
+<h2>{{ scope.name }} <span class="asm-muted">{{ scope.environment }}</span></h2>
+<dl><dt>Project / group</dt><dd>{{ scope.association_label }}</dd><dt>Target</dt><dd><code>{{ scope.target }}</code></dd></dl>
+<div class="alert alert-danger">This permanently deletes this scope and its monitoring records from the database. This cannot be undone from the application.</div>
+<div class="asm-scroll"><table><thead><tr><th>Records to delete</th><th>Count</th></tr></thead><tbody>
+<tr><td>Discovered assets</td><td>{{ counts.assets }}</td></tr>
+<tr><td>TCP services</td><td>{{ counts.services }}</td></tr>
+<tr><td>Discovery / connection test history</td><td>{{ counts.runs }}</td></tr>
+<tr><td>Observed changes</td><td>{{ counts.changes }}</td></tr>
+<tr><td>Links between assets and findings</td><td>{{ counts.links }}</td></tr>
+</tbody></table></div>
+<p class="mt-3">The project, uploaded scanner reports, original findings and their Open / Closed / False Positive states are preserved. Deleting a monitoring record does not remove a VM, container or service from DEV/UAT.</p>
+{% if active_runs %}<p class="asm-notice">{{ active_runs }} queued or running check(s) will be cancelled. A running worker stops at its next cancellation check; packets already sent cannot be recalled.</p>{% endif %}
+<p class="asm-muted">To stop checks and keep the history, use Disable network checks on the scope page instead.</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-danger" type="submit">Delete scope permanently</button> <a class="btn btn-light" href="{% url 'attack_surface:scope' scope.id %}">Keep scope</a></form>
+</div>
+{% endblock %}

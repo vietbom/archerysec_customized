@@ -336,7 +336,8 @@ class MigrationTests(TransactionTestCase):
             before.remove_model("attack_surface", model._meta.model_name)
         next_migration = importlib.import_module("attack_surface.migrations.0002_nmap_discovery").Migration("0002_nmap_discovery", "attack_surface")
         controls = importlib.import_module("attack_surface.migrations.0003_scope_controls").Migration("0003_scope_controls", "attack_surface")
-        expected = controls.mutate_state(next_migration.mutate_state(migration.mutate_state(before)))
+        standalone = importlib.import_module("attack_surface.migrations.0004_standalone_scopes").Migration("0004_standalone_scopes", "attack_surface")
+        expected = standalone.mutate_state(controls.mutate_state(next_migration.mutate_state(migration.mutate_state(before))))
         changes = MigrationAutodetector(expected, current)._detect_changes()
         self.assertNotIn("attack_surface", changes)
         legacy_tables = set(connection.introspection.table_names()) - {m._meta.db_table for m in new_models}
@@ -350,11 +351,17 @@ class MigrationTests(TransactionTestCase):
             project = ProjectDb.objects.create(organization=org, project_name="Existing project")
             legacy = intermediate.apps.get_model("attack_surface", "Scope").objects.create(
                 project_id=project.pk, name="Existing narrow scope", environment="DEV", target="192.168.50.10", enabled=True)
+            old_run = intermediate.apps.get_model("attack_surface", "DiscoveryRun").objects.create(scope_id=legacy.pk, status="complete")
             with connection.schema_editor() as editor:
                 intermediate = next_migration.apply(intermediate, editor)
-                controls.apply(intermediate, editor)
+                intermediate = controls.apply(intermediate, editor)
+                standalone.apply(intermediate, editor)
             migrated = Scope.objects.get(pk=legacy.pk)
             self.assertEqual((migrated.discovery_mode, migrated.enabled), ("selected", True))
+            self.assertTrue(DiscoveryRun.objects.filter(pk=old_run.pk, scope_id=legacy.pk, status="complete").exists())
+            self.assertEqual(migrated.organization_id, org.pk)
+            self.assertEqual(migrated.project_id, project.pk)
+            self.assertEqual(migrated.group_name, "")
             self.assertTrue(migrated.monitoring_enabled)
             self.assertEqual(migrated.schedule_kind, "interval")
             self.assertEqual(Scope(project=project).discovery_mode, "nmap")
