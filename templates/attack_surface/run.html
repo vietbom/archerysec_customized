@@ -1,0 +1,18 @@
+{% extends 'attack_surface/base.html' %}
+{% load asset_tags %}
+{% block heading %}{{ run.get_kind_display }} result{% endblock %}
+{% block content %}<div class="asm-card"><div class="asm-actions"><h2><a href="{% url 'attack_surface:scope' run.scope_id %}">{{ run.scope }}</a></h2><span class="asm-badge {{ run.status }}">{{ run.status }}</span></div>
+<dl><dt>Run UUID</dt><dd>{{ run.id }}</dd><dt>Started / finished</dt><dd>{{ run.started_at|default:'Not started' }} / {{ run.finished_at|default:'Pending' }}</dd><dt>Observed from</dt><dd>{{ run.vantage|default:'Waiting for worker' }}</dd></dl>
+{% if run.status == 'pending' or run.status == 'running' %}<p><a class="btn btn-light" href="">Refresh result</a> The worker processes jobs in order. Pending does not confirm connectivity; check worker logs if it persists.</p>{% endif %}
+{% if run.cancel_requested and run.status == 'running' %}<p class="asm-notice">Stop requested. Waiting for the worker to terminate the current check.</p>{% endif %}
+{% if run.kind == 'connectivity' %}<p class="asm-notice">Connection test only: no full discovery or inventory update. Open = TCP accepted; refused = TCP rejected; unknown = reachability not confirmed. Application authentication is not tested.</p>{% if run.discovery %}<pre>{{ run.discovery|evidence_json }}</pre>{% endif %}{% endif %}
+{% if run.error %}<div class="alert alert-danger">{{ run.error }}</div>{% endif %}
+{% if run.warnings %}<details open><summary>{{ run.warnings|length }} observation warnings</summary><ul>{% for warning in run.warnings %}<li>{{ warning }}</li>{% endfor %}</ul></details>{% endif %}
+<details><summary>Configuration snapshot</summary><pre>{{ run.configuration|evidence_json }}</pre></details>
+{% if run.discovery.engine == 'nmap' %}<details open><summary>Nmap discovery coverage — TCP {{ run.discovery.port_range }}</summary><p>{{ run.discovery.ports_per_host }} TCP ports requested per host. {% if run.discovery.complete %}Discovery completed.{% else %}Incomplete discovery; service closure skipped.{% endif %} The table below contains follow-up observations of discovered, previously tracked and additional selected ports.</p><details><summary>Discovery evidence and port state counts</summary><pre>{{ run.discovery|evidence_json }}</pre></details></details>{% endif %}
+<p class="asm-muted">Completion is relative to the configured range and worker's network. Filtered or unreachable ports are not evidence of a service closure. HTTP/TLS evidence is a technical observation, not proof of exploitability.</p></div>
+<div class="asm-card"><h2>TCP observations and HTTP/TLS evidence</h2><div class="asm-scroll"><table><thead><tr><th>Address</th><th>Port</th><th>Result</th><th>Evidence</th></tr></thead><tbody>
+{% for row in observations %}<tr><td>{{ row.address }}</td><td>{{ row.port }}/tcp</td><td><span class="asm-badge {{ row.state }}">{{ row.state }}</span></td><td><details><summary>View evidence</summary><pre>{{ row.evidence|evidence_json }}</pre></details></td></tr>{% empty %}<tr><td colspan="4" class="asm-empty">No saved observations.</td></tr>{% endfor %}
+</tbody></table></div>
+<div class="asm-actions mt-3"><div><a href="?state=open">Open</a> · <a href="?state=refused">Refused</a> · <a href="?state=unknown">Unknown</a> · <a href="?">All checks</a></div><div>{% if observations.has_previous %}<a href="?page={{ observations.previous_page_number }}&amp;state={{ state|urlencode }}">Previous</a>{% endif %} {{ observations.number }} / {{ observations.paginator.num_pages }} {% if observations.has_next %}<a href="?page={{ observations.next_page_number }}&amp;state={{ state|urlencode }}">Next</a>{% endif %}</div></div>
+</div>{% endblock %}

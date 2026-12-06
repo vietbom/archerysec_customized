@@ -17,6 +17,7 @@ DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memor
 MIGRATION_MODULES = {app: None for app in INSTALLED_APPS
                      if not app.startswith("django.") and app not in (
                          "notifications", "rest_framework.authtoken")}
+MIGRATION_MODULES["attack_surface"] = None
 ROOT_URLCONF = "dashboard.test_urls"
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"

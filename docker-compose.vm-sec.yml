@@ -1,0 +1,130 @@
+# VM sec: 192.168.60.58. PostgreSQL already runs on 192.168.60.129.
+# Save this file as docker-compose.yml in the ArcherySec source directory on the VM,
+# or use: docker compose -f docker-compose.vm-sec.yml ...
+# No .env.lab is required. Existing database and application users are reused.
+
+x-lab-hosts: &lab_hosts
+  gitlab.devsecops.local: "192.168.60.56"
+  jenkins.devsecops.local: "192.168.60.56"
+  harbor.devsecops.local: "192.168.60.56"
+  archery.devsecops.local: "192.168.60.58"
+  developers.archerysec.com: "192.168.60.58"
+  sec.devsecops.local: "192.168.60.58"
+  zap.devsecops.local: "192.168.60.58"
+  vm02.devsecops.local: "192.168.60.58"
+  postgresql.devsecops.local: "192.168.60.129"
+  dev.devsecops.local: "192.168.60.137"
+  uat.devsecops.local: "192.168.60.131"
+
+x-archery-environment: &archery_environment
+  DB_HOST: postgresql.devsecops.local
+  DB_NAME: archerysec
+  DB_USER: archerysec
+  DB_PASSWORD: archerysec
+  DJANGO_SETTINGS_MODULE: archerysecurity.settings.development
+  # Keep the same secret as the existing deployment; retain its current fallback.
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-SETME}
+  DJANGO_DEBUG: "1"
+  # Preserve the application's existing default. One-off schedules have their own timezone.
+  TIME_ZONE: UTC
+  EMAIL_HOST: mailhog
+  EMAIL_PORT: "1025"
+  PYTHONUNBUFFERED: "1"
+
+x-archery-application: &archery_application
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: archerysec/archerysec-custom:v6
+  environment: *archery_environment
+  extra_hosts: *lab_hosts
+  restart: unless-stopped
+  init: true
+
+services:
+  # Existing application database: migrate once here before either worker starts.
+  # Explicit command avoids rerunning init.sh's initial-user/fixture creation.
+  archerysec:
+    <<: *archery_application
+    container_name: archerysec
+    ports:
+      - "8000:8000"
+    command:
+      - sh
+      - -ec
+      - |
+        python manage.py migrate --noinput
+        python manage.py collectstatic --noinput
+        exec gunicorn -b 0.0.0.0:8000 archerysecurity.wsgi:application --workers=1 --threads=10 --timeout=1800
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/auth/login/', timeout=3).close()"
+      interval: 10s
+      timeout: 5s
+      start_period: 45s
+      retries: 30
+
+  # Existing Jira queue processor. This is separate from asset discovery.
+  archerysec-worker:
+    <<: *archery_application
+    container_name: archerysec-worker
+    command: ["python", "manage.py", "process_jira_sync_jobs"]
+    depends_on:
+      archerysec:
+        condition: service_healthy
+
+  # Asset monitoring, Nmap discovery, schedules and connection test jobs.
+  archerysec-asset-worker:
+    <<: *archery_application
+    container_name: archerysec-asset-worker
+    command: ["python", "manage.py", "monitor_attack_surface", "--loop"]
+    depends_on:
+      archerysec:
+        condition: service_healthy
+
+  zaproxy:
+    image: zaproxy/zap-stable
+    container_name: zapscanner
+    restart: unless-stopped
+    init: true
+    extra_hosts: *lab_hosts
+    command:
+      - zap.sh
+      - -daemon
+      - -host
+      - 0.0.0.0
+      - -port
+      - "8090"
+      - -config
+      - api.disablekey=true
+      - -config
+      - api.addrs.addr.name=.*
+      - -config
+      - api.addrs.addr.regex=true
+    ports:
+      - "8090:8090"
+    environment:
+      ZAP_PORT: "8090"
+
+  arachni:
+    image: arachni/arachni
+    container_name: arachniscanner
+    restart: unless-stopped
+    init: true
+    extra_hosts: *lab_hosts
+    ports:
+      - "9292:9292"
+      - "7331:7331"
+    environment:
+      ARACHNI_PARAMS: "--authentication-username arachni --authentication-password password --verbose --reroute-to-logfile --debug 3"
+
+  mailhog:
+    image: mailhog/mailhog
+    container_name: mailhog
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"

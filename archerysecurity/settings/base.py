@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "webscanners",
     "projects",
+    "attack_surface.apps.AttackSurfaceConfig",
     "archerysettings",
     "archeryapi",
     "networkscanners",

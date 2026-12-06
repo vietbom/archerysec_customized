@@ -20,6 +20,7 @@ RUN \
     default-jre \
     wget \
     curl \
+    nmap \
     unzip \
     git \
     python3 \

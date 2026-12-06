@@ -1,0 +1,27 @@
+# Standalone alternative for an EXISTING application database on a separate VM.
+# Do not combine with the bundled-db compose file. See ATTACK_SURFACE.md.
+x-application: &application
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: archerysec/archerysec-custom:local
+  env_file:
+    - ./.env.lab
+  restart: unless-stopped
+  init: true
+
+services:
+  archerysec:
+    <<: *application
+    ports:
+      - "8000:8000"
+    # Existing DB/users: migrations are applied explicitly before starting services.
+    command: ["sh", "-c", "python manage.py collectstatic --noinput && exec gunicorn -b 0.0.0.0:8000 archerysecurity.wsgi:application --workers=1 --threads=10 --timeout=1800"]
+
+  asset-worker:
+    <<: *application
+    command: ["python", "manage.py", "monitor_attack_surface", "--loop"]
+
+  jira-worker:
+    <<: *application
+    command: ["python", "manage.py", "process_jira_sync_jobs"]

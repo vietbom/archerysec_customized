@@ -14,6 +14,7 @@
     </form>
 </header>
 {% if selected_project %}
+<p><a class="btn btn-outline-primary" href="{% url 'attack_surface:index' %}?project={{ selected_project.uu_id }}">View monitored assets</a></p>
 {% include "dashboard/_top_links.html" %}
 {% include "dashboard/_scanner_summary.html" %}
 <div class="dashboard-overview-grid">

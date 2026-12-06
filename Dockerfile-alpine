@@ -13,7 +13,7 @@ COPY . .
 ADD ./docker-files/init.sh /home/archerysec/app/init.sh
 
 RUN echo "http://dl-3.alpinelinux.org/alpine/edge/main" >> /etc/apk/repositories &&\
-    apk add --update --no-cache bash netcat-openbsd && \
+    apk add --update --no-cache bash netcat-openbsd nmap && \
     adduser -h  /home/archerysec/app -s /bin/bash archerysec -D archerysec && \
     rm -rf /var/cache/apk/* && \
     chown archerysec /home/archerysec/app && \

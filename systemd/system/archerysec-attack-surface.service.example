@@ -1,0 +1,18 @@
+[Unit]
+Description=ArcherySec asset discovery and change monitor
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Adjust these paths and account to match the existing lab deployment.
+User=archerysec
+WorkingDirectory=/opt/archerysec
+EnvironmentFile=/etc/archerysec/archerysec.env
+ExecStart=/opt/archerysec/.venv/bin/python manage.py monitor_attack_surface --loop
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

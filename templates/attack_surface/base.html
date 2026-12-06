@@ -1,0 +1,8 @@
+{% extends 'base/site_base.html' %}
+{% load static %}
+{% block extra_css %}<link href="{% static 'archerysecurity/css/attack_surface.css' %}" rel="stylesheet">{% endblock %}
+{% block body %}<main class="asm">
+<div class="asm-top"><div><a href="{% url 'attack_surface:index' %}" class="asm-kicker">ATTACK SURFACE</a><h1>{% block heading %}Asset monitoring{% endblock %}</h1></div><span class="asm-tag">Inventory · Services · Change history</span></div>
+{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}
+{% block content %}{% endblock %}
+</main>{% endblock %}

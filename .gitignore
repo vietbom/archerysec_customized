@@ -1,4 +1,5 @@
 .idea/
+.env.lab
 .artifacts/
 .idea/archerysecurity.iml
 *.log
@@ -28,3 +29,12 @@ server.log.1
 DO AN TOT NGHIEP - NGUUYEN DUC VIET 12112026.docx
 
 docs/
+bao-cao-15-slide
+bao-cao-18-slide
+bao-cao-bao-ve-ban-chinh
+bao-cao-hoan-thien-20-slide
+bao-cao-sua-noi-dung-28-slide
+Báo cáo Đồ án tốt nghiệp – ArcherySec trong DevSecOps.pdf
+Báo cáo Đồ án tốt nghiệp – ArcherySec trong DevSecOps.pptx
+Bao_ve_DATN_ArcherySec_19_slides.pptx
+DO AN TOT NGHIEP - NGUUYEN DUC VIET 24112026.docx

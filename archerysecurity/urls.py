@@ -30,6 +30,7 @@ urlpatterns = [
     path("burpscanner/", include("webscanners.burpscanner.urls")),
     path("arachniscanner/", include("webscanners.arachniscanner.urls")),
     path("projects/", include("projects.urls")),
+    path("attack-surface/", include("attack_surface.urls")),
     path("networkscanners/", include("networkscanners.urls")),
     path("staticscanners/", include("staticscanners.urls")),
     path("cloudscanners/", include("cloudscanners.urls")),

@@ -1,0 +1,3 @@
+<div class="asm-scroll"><table><thead><tr><th>Time</th><th>Asset</th><th>Change</th><th>Evidence</th></tr></thead><tbody>
+{% for change in changes %}<tr><td>{{ change.created_at|date:'Y-m-d H:i:s' }}</td><td><a href="{% url 'attack_surface:asset' change.asset_id %}">{{ change.asset.address }}{% if change.port %}:{{ change.port }}{% endif %}</a></td><td>{{ change.get_kind_display }}</td><td>{{ change.detail }} <a href="{% url 'attack_surface:run' change.run_id %}">View run</a></td></tr>{% empty %}<tr><td colspan="4" class="asm-empty">No observed changes yet.</td></tr>{% endfor %}
+</tbody></table></div>

@@ -49,6 +49,9 @@ urlpatterns = [path("dashboard/", include("dashboard.urls")),
                path("api/v1/uploadscan/", UploadScanResult.as_view(), name="test_api_upload"),
                path("logout/", placeholder, name="logout")]
 for namespace, links in names.items():
+    if namespace == "attack_surface":
+        urlpatterns.append(path("attack-surface/", include("attack_surface.urls")))
+        continue
     if namespace == "dashboard":
         continue
     routes = [path(name + "/", real.get(namespace, {}).get(name, placeholder), name=name)

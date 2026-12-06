@@ -1,0 +1,8 @@
+{% extends 'attack_surface/base.html' %}
+{% block heading %}{% if scope.created_at %}Edit monitoring scope{% else %}Add a monitoring scope{% endif %}{% endblock %}
+{% block content %}<div class="asm-card asm-form">
+<p class="asm-notice">Enter the VM address reachable from the worker. Automatic discovery uses Nmap to scan TCP 1–65535 by default on every run, including services that appear later. You do not need to list every service port. A hostname also needs an allowed IP/CIDR list.</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary" type="submit">Save scope</button> <a class="btn btn-light" href="{% url 'attack_surface:index' %}">Cancel</a></form>
+<p class="asm-muted mt-3">Save first, then use Test connections or Discover now on the scope page. New scopes start with network checks disabled: enable the master switch explicitly before any test or discovery. Automatic scheduling is separate: repeat every 5–10080 minutes or run once at the chosen date/time. Manual discovery is available whenever the master switch is on.</p>
+<p class="asm-muted mt-3">HTTP/HTTPS observation ports are optional enrichment settings; other discovered ports still appear as TCP services. Automatic discovery supports up to 16 addresses per scope. Once a run exists, target, discovery method/range, ports, project and environment are locked. Create a new scope for a different monitoring boundary.</p>
+</div>{% endblock %}

@@ -1,0 +1,1 @@
+{% if not scope.monitoring_enabled %}<span class="asm-badge closed">Network checks disabled</span>{% elif not scope.enabled %}Manual only{% elif scope.schedule_kind == 'once' %}Once: {{ scope.scheduled_local|date:'Y-m-d H:i' }} ({{ scope.schedule_timezone }}){% else %}Every {{ scope.interval_minutes }} minutes{% endif %}

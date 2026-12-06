@@ -1,0 +1,12 @@
+{% extends 'attack_surface/base.html' %}
+{% block heading %}Your monitored assets{% endblock %}
+{% block content %}
+<div class="asm-grid"><div class="asm-card"><span class="asm-muted">Discovered assets</span><span class="asm-stat">{{ asset_count }}</span></div><div class="asm-card"><span class="asm-muted">Services currently recorded open</span><span class="asm-stat">{{ service_count }}</span></div><div class="asm-card"><span class="asm-muted">Monitoring scopes</span><span class="asm-stat">{{ scopes|length }}</span></div></div>
+<div class="asm-card"><div class="asm-actions"><h2>Monitoring scopes</h2>{% if can_manage %}<a class="btn btn-primary" href="{% url 'attack_surface:create' %}">Add VM / network scope</a>{% endif %}</div>
+<p class="asm-muted">Start with one scope for DEV and another for UAT. Services are observed from the worker's network. Internet exposure is declared separately.</p>
+<div class="asm-scroll"><table><thead><tr><th>Scope / target</th><th>Project</th><th>Environment</th><th>Responsible owner</th><th>Schedule</th></tr></thead><tbody>
+{% for scope in scopes %}<tr><td><a href="{% url 'attack_surface:scope' scope.id %}">{{ scope.name }}</a><br><code>{{ scope.target }}</code></td><td>{{ scope.project.project_name }}</td><td><span class="asm-badge">{{ scope.environment }}</span></td><td>{{ scope.owner|default:'Unassigned' }}</td><td>{% include 'attack_surface/schedule.html' %}</td></tr>{% empty %}<tr><td colspan="5" class="asm-empty">No monitoring scope yet. Add an approved VM IP or hostname to start discovering its services.</td></tr>{% endfor %}
+</tbody></table></div></div>
+<div class="asm-card"><h2>Recent changes</h2>{% include 'attack_surface/changes.html' %}</div>
+<p class="asm-muted">Asset monitoring has its own inventory and history. Scanner report counts continue to represent findings from Gitleaks, Semgrep, Trivy and OWASP ZAP.</p>
+{% endblock %}
